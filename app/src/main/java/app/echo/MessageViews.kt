@@ -263,16 +263,9 @@ internal fun ThinkingBlock(m: Msg, accent: Color, live: Boolean) {
     // 首 token 到达前由 AnswerText 的三点呼吸占位；这里只渲染真实思考内容，
     // 避免「正在思考」标题和三点动画同时出现（P3-4）。
     if (thinking.isBlank()) return
-    // 历史消息默认收起；正在生成的这一条默认展开（P2-5）。
-    var open by remember(m.id) { mutableStateOf(live) }
-    var collapsedOnce by remember(m.id) { mutableStateOf(false) }
+    // 思维链默认展开可见（历史与实时一致），用户可手动收起。
+    var open by remember(m.id) { mutableStateOf(true) }
     val scroll = rememberScrollState()
-    LaunchedEffect(live, answerStarted) {
-        if (live && answerStarted && !collapsedOnce) {
-            collapsedOnce = true
-            open = false
-        }
-    }
     // Pin the panel to its newest line while expanded. The body below is a
     // bounded-height window, so the list item stops resizing on every token.
     LaunchedEffect(live, open) {
