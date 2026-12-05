@@ -583,17 +583,17 @@ private fun CustomBaseEditor(state: AppState, accent: Color) {
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         KnobColumn(
-            Modifier.weight(1f), "色相", "${hue.roundToInt() % 360}°", hue / 360f, true,
+            Modifier.weight(1f), "色相", "${hue.roundToInt()}°", hue / 360f,
             band = hueBand,
             onFraction = { hue = it * 360f },
             onStep = { d ->
-                hue = ((hue + d) % 360f + 360f) % 360f
+                hue = (hue + d).coerceIn(0f, 360f)
                 state.applyCustomBase(hue, sat, lstar)
             },
             onCommit = commit,
         )
         KnobColumn(
-            Modifier.weight(1f), "饱和度", "${sat.roundToInt()}%", sat / 100f, false,
+            Modifier.weight(1f), "饱和度", "${sat.roundToInt()}%", sat / 100f,
             band = satBand,
             onFraction = { sat = it * 100f },
             onStep = { d ->
@@ -603,7 +603,7 @@ private fun CustomBaseEditor(state: AppState, accent: Color) {
             onCommit = commit,
         )
         KnobColumn(
-            Modifier.weight(1f), "明度", "L*${lstar.roundToInt()}", lstar / 100f, false,
+            Modifier.weight(1f), "明度", "L*${lstar.roundToInt()}", lstar / 100f,
             band = lstarBand,
             onFraction = { lstar = it * 100f },
             onStep = { d ->
@@ -807,7 +807,6 @@ private fun KnobColumn(
     label: String,
     valueText: String,
     fraction: Float,
-    wrap: Boolean,
     band: List<Color>,
     onFraction: (Float) -> Unit,
     onStep: (Int) -> Unit,
@@ -817,7 +816,6 @@ private fun KnobColumn(
         Dial(
             valueText = valueText,
             fraction = fraction,
-            wrap = wrap,
             band = band,
             description = "调整${label}",
             onFraction = onFraction,
@@ -838,13 +836,12 @@ private fun KnobColumn(
 private fun Dial(
     valueText: String,
     fraction: Float,
-    wrap: Boolean,
     band: List<Color>,
     description: String,
     onFraction: (Float) -> Unit,
     onCommit: () -> Unit,
 ) {
-    val f = if (wrap) ((fraction % 1f) + 1f) % 1f else fraction.coerceIn(0f, 1f)
+    val f = fraction.coerceIn(0f, 1f)
     val currentF = rememberUpdatedState(f)
     val currentOnFraction = rememberUpdatedState(onFraction)
     val currentOnCommit = rememberUpdatedState(onCommit)
@@ -883,8 +880,8 @@ private fun Dial(
                         last = a
                         total += delta
                         if (abs(total) > 1.5f) moved = true
-                        var nf = base + total / 270f
-                        nf = if (wrap) ((nf % 1f) + 1f) % 1f else nf.coerceIn(0f, 1f)
+                        // 端点即终点：钳在 [0,1]；继续同方向拖不再前进，绝不回绕到另一端。
+                        val nf = (base + total / 270f).coerceIn(0f, 1f)
                         currentOnFraction.value(nf)
                         change.consume()
                     }
@@ -894,132 +891,41 @@ private fun Dial(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            // M2 × M1 融合：一枚玻璃盘里嵌一根霓虹丝。
-            // 色带仍是一条 270°、181 采样、连续渐变的结果色；当前值只由玻璃珠表达。
-            val glassR = 41.dp.toPx()
+            // 彻底扁平：一条 270° 连续色带 + 一条中性底轨 + 一根径向刻度针。
+            // 没有玻璃盘、光晕、内凹槽、镜面高光、投影与倒角；色带本身就是数据，不是装饰。
             val bandRadius = 30.dp.toPx()
-            val bandWidth = 2.6.dp.toPx()
-            val wellR = 33.5.dp.toPx()
-            val hubR = 23.dp.toPx()
-            val dark = C.isDarkBackground
-            val selected = band[
-                (f.coerceIn(0f, 0.9999f) * band.size).toInt().coerceIn(0, band.size - 1)
-            ]
+            val bandWidth = 9.dp.toPx()
             val stops = Array(band.size) { i ->
                 (i.toFloat() / (band.size - 1).toFloat()) * 0.75f to band[i]
             }
             val sweep = Brush.sweepGradient(colorStops = stops, center = center)
             val arcTopLeft = Offset(center.x - bandRadius, center.y - bandRadius)
             val arcSize = Size(bandRadius * 2f, bandRadius * 2f)
-
-            // 1. 环境阴影 + 当前色环境光：让旋钮从面板上浮起来。
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.Black.copy(alpha = if (dark) 0.34f else 0.20f), Color.Transparent),
-                    center = center + Offset(0f, 2.5.dp.toPx()),
-                    radius = glassR,
-                ),
-                radius = glassR,
-                center = center + Offset(0f, 2.5.dp.toPx()),
+            // 1. 中性底轨：只在浅底上托住色带，不参与数据。
+            drawArc(
+                color = C.ControlBorder.copy(alpha = 0.22f),
+                startAngle = 135f, sweepAngle = 270f, useCenter = false,
+                topLeft = arcTopLeft, size = arcSize,
+                style = Stroke(width = bandWidth + 2.dp.toPx(), cap = StrokeCap.Butt),
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(selected.copy(alpha = if (dark) 0.16f else 0.13f), Color.Transparent),
-                    center = center,
-                    radius = glassR + 1.dp.toPx(),
-                ),
-                radius = glassR + 1.dp.toPx(),
-                center = center,
-            )
-            // 2. 玻璃盘：整面极淡的白色径向渐变（深色更透、浅色更乳白）。
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = if (dark) 0.10f else 0.52f),
-                        Color.White.copy(alpha = if (dark) 0.03f else 0.16f),
-                        Color.White.copy(alpha = 0f),
-                    ),
-                    center = center + Offset(-glassR * 0.30f, -glassR * 0.34f),
-                    radius = glassR * 1.5f,
-                ),
-                radius = glassR,
-                center = center,
-            )
-            // 3. 内凹浅槽：色带嵌进去，而不是浮在表面。
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.20f else 0.06f)),
-                    center = center,
-                    radius = wellR,
-                ),
-                radius = wellR,
-                center = center,
-            )
-            // 4. 霓虹丝：外层光晕 + 内核，一条 270° 连续渐变的发光线。
+            // 2. 色带本体：一次 270° 扫掠渐变，采样点由渐变插值，不存在分段拼接。
             rotate(135f, center) {
-                drawArc(
-                    brush = sweep, startAngle = 0f, sweepAngle = 270f, useCenter = false,
-                    topLeft = arcTopLeft, size = arcSize, alpha = 0.10f,
-                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Butt),
-                )
-                drawArc(
-                    brush = sweep, startAngle = 0f, sweepAngle = 270f, useCenter = false,
-                    topLeft = arcTopLeft, size = arcSize, alpha = 0.24f,
-                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Butt),
-                )
                 drawArc(
                     brush = sweep, startAngle = 0f, sweepAngle = 270f, useCenter = false,
                     topLeft = arcTopLeft, size = arcSize,
                     style = Stroke(width = bandWidth, cap = StrokeCap.Butt),
                 )
             }
-            // 5. 玻璃边与镜面高光：只落在带外，不叠色到色带上。
-            fun glassArc(radius: Float, width: Float, color: Color, start: Float, sweepAngle: Float) {
-                drawArc(
-                    color = color, startAngle = start, sweepAngle = sweepAngle, useCenter = false,
-                    topLeft = Offset(center.x - radius, center.y - radius),
-                    size = Size(radius * 2f, radius * 2f),
-                    style = Stroke(width = width, cap = StrokeCap.Butt),
-                )
-            }
-            glassArc(glassR - 1.dp.toPx(), 1.dp.toPx(), Color.White.copy(alpha = if (dark) 0.16f else 0.55f), 135f, 270f)
-            glassArc(wellR - 1.5.dp.toPx(), 0.8.dp.toPx(), Color.White.copy(alpha = if (dark) 0.09f else 0.42f), 135f, 270f)
-            glassArc(glassR - 2.5.dp.toPx(), 1.8.dp.toPx(), Color.White.copy(alpha = if (dark) 0.20f else 0.60f), 196f, 52f)
-            // 6. 中心玻璃 hub：读数的底座。
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(C.PanelHigh, C.Panel),
-                    center = center + Offset(-hubR * 0.30f, -hubR * 0.34f),
-                    radius = hubR * 1.7f,
-                ),
-                radius = hubR,
-                center = center,
-            )
-            drawCircle(color = C.Hair.copy(alpha = 0.55f), radius = hubR, center = center, style = Stroke(1.dp.toPx()))
-            // 7. 指示光珠：玻璃珠 + 霓虹芯，骑在色带上。
+            // 3. 当前值：一根穿过色带的径向短线，外端伸到带外，像扁平仪表的刻度针。
             val rad = Math.toRadians((135f + 270f * f).toDouble())
             val dir = Offset(cos(rad).toFloat(), sin(rad).toFloat())
-            val bead = center + dir * bandRadius
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(selected.copy(alpha = 0.50f), selected.copy(alpha = 0.10f), Color.Transparent),
-                    center = bead,
-                    radius = 11.dp.toPx(),
-                ),
-                radius = 11.dp.toPx(),
-                center = bead,
+            val inner = center + dir * (bandRadius - bandWidth / 2f - 2.dp.toPx())
+            val outer = center + dir * (bandRadius + bandWidth / 2f + 4.dp.toPx())
+            drawLine(
+                color = C.Ivory,
+                start = inner, end = outer,
+                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
             )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.95f), selected, selected.copy(alpha = 0.55f)),
-                    center = bead + Offset(-1.3.dp.toPx(), -1.5.dp.toPx()),
-                    radius = 5.dp.toPx(),
-                ),
-                radius = 4.4.dp.toPx(),
-                center = bead,
-            )
-            drawCircle(color = Color.White.copy(alpha = 0.55f), radius = 4.4.dp.toPx(), center = bead, style = Stroke(0.8.dp.toPx()))
-            drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 1.1.dp.toPx(), center = bead + Offset(-1.2.dp.toPx(), -1.4.dp.toPx()))
         }
         Text(
             valueText,
