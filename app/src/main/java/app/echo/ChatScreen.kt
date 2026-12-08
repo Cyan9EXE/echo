@@ -144,10 +144,11 @@ internal fun ChatScreen(state: AppState, accent: Color) {
                 s.messages,
                 key = { index, m -> if (s.messages.ready) m.id else "stub" + index },
                 contentType = { _, m -> m.role },
-            ) { _, m ->
+            ) { index, m ->
                 // 正在流式的这一条不进 item 动画，避免每个 token 都触发一次位移/淡入（P2-3）。
                 Box(if (m.id == liveId) Modifier else Modifier.animateItem()) {
-                    if (m.role == "user") UserBubble(m.text) else AssistantBubble(m, accent, state, live = m.id == liveId)
+                    if (m.role == "user") UserBubble(m.text, index, s, state, accent)
+                    else AssistantBubble(m, accent, state, live = m.id == liveId)
                 }
             }
         }

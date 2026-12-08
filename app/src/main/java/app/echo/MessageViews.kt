@@ -87,10 +87,70 @@ internal fun CitationsBlock(citations: List<Citation>, accent: Color) {
 }
 
 @Composable
-internal fun UserBubble(text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+internal fun UserBubble(
+    text: String,
+    index: Int = -1,
+    session: Session? = null,
+    state: AppState? = null,
+    accent: Color = C.Blue,
+) {
+    // 订阅 branchRevision，分支增删/切换时自动刷新 `< 1 / 2 >`。
+    val rev = session?.branchRevision ?: 0
+    val group = remember(session, index, rev) { session?.branches?.get(index) }
+    val count = group?.versions?.size ?: 1
+    val active = (group?.activeIndex ?: 0) + 1
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Surface(color = C.PanelHigh, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)) {
-            Text(text, color = C.Ivory, fontSize = 16.sp, lineHeight = 26.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
+            Text(
+                text,
+                color = C.Ivory,
+                fontSize = 16.sp,
+                lineHeight = 26.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+            )
+        }
+        if (state != null && index >= 0 && !state.streaming) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(end = 2.dp),
+            ) {
+                if (count > 1) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "‹",
+                            color = if (active > 1) C.Ivory else C.Muted.copy(alpha = 0.35f),
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable(enabled = active > 1) { state.switchBranch(index, -1) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                        Text(
+                            "$active / $count",
+                            color = C.Muted,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        Text(
+                            "›",
+                            color = if (active < count) C.Ivory else C.Muted.copy(alpha = 0.35f),
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable(enabled = active < count) { state.switchBranch(index, 1) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Text(
+                    "修改",
+                    color = if (state.editingMessageIndex == index) C.accentText(accent) else C.Muted.copy(alpha = 0.72f),
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clickable { state.beginEdit(index) }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
         }
     }
 }

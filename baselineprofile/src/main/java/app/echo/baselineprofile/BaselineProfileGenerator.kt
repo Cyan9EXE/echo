@@ -22,8 +22,28 @@ class BaselineProfileGenerator {
     @get:Rule
     val rule = BaselineProfileRule()
 
+    /**
+     * Pure cold-start profile: keeps startup-prof.txt minimal so R8 DEX layout
+     * packs only MainActivity -> EchoApp -> WelcomeScreen into primary DEX pages.
+     */
     @Test
-    fun generate() = rule.collect(packageName = PACKAGE_NAME, includeInStartupProfile = true) {
+    fun generateStartupProfile() = rule.collect(
+        packageName = PACKAGE_NAME,
+        includeInStartupProfile = true,
+    ) {
+        pressHome()
+        startActivityAndWait()
+    }
+
+    /**
+     * Full runtime baseline profile: pre-compiles chat scrolling, LaTeX/Markdown,
+     * theme sheet knobs, drawer search, settings, and help sheets via ART AOT.
+     */
+    @Test
+    fun generateBaselineProfile() = rule.collect(
+        packageName = PACKAGE_NAME,
+        includeInStartupProfile = false,
+    ) {
         pressHome()
         startActivityAndWait()
 

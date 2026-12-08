@@ -757,6 +757,88 @@ class AppState(private val context: Context) {
         }
     }
 
+    /** 正在修改的用户消息下标（null 表示普通发送模式）。 */
+    var editingMessageIndex by mutableStateOf<Int?>(null)
+    var editingInitialText by mutableStateOf("")
+
+    fun beginEdit(index: Int) {
+        val s = current ?: return
+        if (streaming) {
+            notice = "正在生成；先点停止，再修改消息。"
+            return
+        }
+        if (!s.messages.ready || index !in s.messages.indices) return
+        val m = s.messages[index]
+        if (m.role != "user") return
+        editingMessageIndex = index
+        editingInitialText = m.text
+        draft = m.text
+    }
+
+    fun cancelEdit() {
+        editingMessageIndex = null
+        editingInitialText = ""
+    }
+
+    fun submitEdit(newText: String): Boolean {
+        val idx = editingMessageIndex ?: return send(newText)
+        val body = newText.trim()
+        if (body.isEmpty()) return false
+        val s = current ?: return false
+        if (streaming) {
+            notice = "正在生成；先点停止，再发送新的消息。"
+            return false
+        }
+        if (!s.messages.ready || idx !in s.messages.indices) {
+            cancelEdit()
+            return false
+        }
+        val oldTail = s.messages.subList(idx, s.messages.size).toList()
+        val group = s.branches.getOrPut(idx) {
+            BranchGroup(mutableListOf(oldTail), activeIndex = 0)
+        }
+        if (group.activeIndex in group.versions.indices) {
+            group.versions[group.activeIndex] = oldTail
+        }
+        // 丢弃分叉点之后的嵌套分支，避免旧索引错位。
+        s.branches.keys.removeAll { it > idx }
+        val prefix = s.messages.subList(0, idx).toList()
+        s.messages.replaceAll(prefix)
+        cancelEdit()
+        val sent = send(body)
+        if (!sent) {
+            // 被前置条件（如缺 Key）拦下时还原原分支，确保用户消息不丢。
+            s.messages.replaceAll(prefix + oldTail)
+            return false
+        }
+        val newTail = s.messages.subList(idx, s.messages.size).toList()
+        group.versions.add(newTail)
+        group.activeIndex = group.versions.lastIndex
+        s.branchRevision++
+        return true
+    }
+
+    fun switchBranch(forkIndex: Int, delta: Int) {
+        val s = current ?: return
+        if (streaming) {
+            notice = "正在生成；先点停止，再切换分支。"
+            return
+        }
+        if (!s.messages.ready) return
+        val group = s.branches[forkIndex] ?: return
+        val target = (group.activeIndex + delta).coerceIn(0, group.versions.lastIndex)
+        if (target == group.activeIndex) return
+        if (forkIndex <= s.messages.size) {
+            group.versions[group.activeIndex] = s.messages.subList(forkIndex, s.messages.size).toList()
+        }
+        group.activeIndex = target
+        val prefix = s.messages.subList(0, forkIndex.coerceAtMost(s.messages.size)).toList()
+        s.messages.replaceAll(prefix + group.versions[target])
+        s.branchRevision++
+        refreshLiveContextTokens()
+        scheduleSave()
+    }
+
     /** @return true 表示消息已进入发送流程（调用方可以清空输入框）；false 表示被前置条件拦下。 */
     fun send(text: String): Boolean {
         val body = text.trim()

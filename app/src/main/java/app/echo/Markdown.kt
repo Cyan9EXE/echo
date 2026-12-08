@@ -290,7 +290,13 @@ private fun PlainStreamText(text: String, accent: Color) {
     val annotated = remember(text) {
         buildAnnotatedString {
             append(text)
-            withStyle(SpanStyle(color = accent)) { append("\u258d") }
+            // 流式纯文本退化路径：同样使用末尾柔和淡入替代方块光标。
+            val fadeCount = minOf(6, length)
+            for (k in 0 until fadeCount) {
+                val pos = length - 1 - k
+                val alpha = 0.22f + (k.toFloat() / fadeCount.toFloat()) * 0.70f
+                addStyle(SpanStyle(color = C.Ivory.copy(alpha = alpha)), pos, pos + 1)
+            }
         }
     }
     Text(annotated, color = C.Ivory, fontSize = 16.sp, lineHeight = 26.sp, modifier = Modifier.fillMaxWidth())
@@ -526,7 +532,13 @@ private fun buildInlineText(parts: List<MdInline>, caret: MdCaret?): AnnotatedSt
         }
         put(parts, SpanStyle())
         if (caret != null) {
-            withStyle(SpanStyle(color = caret.color.copy(alpha = caret.alpha))) { append("\u258d") }
+            // 官方同款流式柔光渐显：最新吐出的末尾字符柔和淡入，告别生硬方块光标。
+            val fadeCount = minOf(6, length)
+            for (k in 0 until fadeCount) {
+                val pos = length - 1 - k
+                val alpha = 0.22f + (k.toFloat() / fadeCount.toFloat()) * 0.70f
+                addStyle(SpanStyle(color = C.Ivory.copy(alpha = alpha)), pos, pos + 1)
+            }
         }
     }
 }

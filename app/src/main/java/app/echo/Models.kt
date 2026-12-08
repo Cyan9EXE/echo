@@ -191,12 +191,27 @@ class MessageList : AbstractMutableList<Msg>() {
         ready = false
     }
 
+    fun replaceAll(list: List<Msg>) {
+        requireLoaded()
+        loaded = ArrayList(list)
+        val sb = StringBuilder(list.size)
+        for (m in list) sb.append(roleOf(m))
+        roleSeq = sb.toString()
+    }
+
     /** 写路径的显式前置条件；与 UI 可见性解耦，但仍不允许在未载入时写入（P2-4）。 */
     private fun requireLoaded() {
         check(ready) { "MessageList 尚未载入，禁止写入" }
     }
 
     private fun roleOf(m: Msg): Char = if (m.role == "user") 'u' else 'a'
+}
+
+class BranchGroup(
+    val versions: MutableList<List<Msg>> = mutableListOf(),
+    activeIndex: Int = 0,
+) {
+    var activeIndex by mutableStateOf(activeIndex)
 }
 
 class Session(
@@ -217,4 +232,7 @@ class Session(
     var revived: Boolean by mutableStateOf(revived)
     val messages = MessageList()
     val summaryBlocks = mutableStateListOf<SummaryBlock>()
+    /** 消息分叉表：key = 被修改的那条用户消息下标，value = 该分叉点下的所有版本尾巴。 */
+    val branches = mutableMapOf<Int, BranchGroup>()
+    var branchRevision by mutableStateOf(0)
 }

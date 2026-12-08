@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +72,15 @@ internal fun Composer(state: AppState, accent: Color) {
     // 草稿不能只在离开输入区时落盘：进程被系统杀掉前不会有 onDispose（P2-3）。
     // 输入停顿 300ms 写一次 prefs，再在退到后台时补写一次，最坏丢最近 300ms 的输入。
     // Persist even an empty draft: clearing then killing the app must not restore old text (P3-1).
+    LaunchedEffect(state.editingMessageIndex) {
+        if (state.editingMessageIndex != null) {
+            text = state.editingInitialText
+            state.draft = text
+            state.typing = text.isNotBlank()
+            runCatching { focus.requestFocus() }
+        }
+    }
+
     LaunchedEffect(state.draft) {
         delay(300)
         state.persistDraft()
@@ -153,10 +163,31 @@ internal fun Composer(state: AppState, accent: Color) {
         Surface(
             color = C.Panel,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, if (focused) accent.copy(alpha = 0.50f) else C.Hair),
+            border = BorderStroke(1.dp, if (focused || state.editingMessageIndex != null) accent.copy(alpha = 0.50f) else C.Hair),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                if (state.editingMessageIndex != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("修改输入", color = C.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "✕",
+                            color = C.Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clickable {
+                                    state.cancelEdit()
+                                    text = ""
+                                    state.draft = ""
+                                    state.typing = false
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.weight(1f).heightIn(min = 48.dp),
@@ -211,9 +242,10 @@ internal fun Composer(state: AppState, accent: Color) {
                             onClick = {
                                 val value = text.trim()
                                 if (value.isNotEmpty()) {
-                                    // send 返回 false 表示被前置条件拦下（生成中/未复活/缺 Key）；
+                                    // send/submitEdit 返回 false 表示被前置条件拦下（生成中/未复活/缺 Key）；
                                     // 这时不能清空输入框，否则用户刚打的字会丢（P2-3）。
-                                    if (state.send(value)) {
+                                    val ok = if (state.editingMessageIndex != null) state.submitEdit(value) else state.send(value)
+                                    if (ok) {
                                         text = ""
                                         state.draft = ""
                                         state.persistDraft()
