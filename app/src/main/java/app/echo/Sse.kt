@@ -65,7 +65,7 @@ internal object Sse {
                 val c = delta.optJSONObject("citation")
                 val url = c?.optString("url").orEmpty()
                 if (url.isBlank()) emptyList()
-                else listOf(StreamEvent.CitationFound(Citation(url, c.optString("title"))))
+                else listOf(StreamEvent.CitationFound(Citation(url, c?.optString("title").orEmpty())))
             }
             else -> emptyList()
         }
