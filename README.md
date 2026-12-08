@@ -1,6 +1,6 @@
 # Echo(回声)
 
-原生 Android(Kotlin + Compose)DeepSeek 客户端:导入官方历史会话,逐会话复活超 7 天未活跃对话;直接走你自己写进去的apiKey,无任何中转服务器.
+原生 Android(Kotlin + Compose)DeepSeek 客户端:导入官方历史会话(从deepseek网页版/app获得的deepseek_data-yyyy-mm-dd.zip),逐会话复活超 7 天未活跃对话;直接走你自己写进去的apiKey,无任何中转服务器.
 
 ## 下载
 
