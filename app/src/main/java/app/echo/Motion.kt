@@ -1,0 +1,24 @@
+package app.echo
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+object Motion {
+    /** 系统「减弱动态」/关闭动画时为 false；Compose 状态，切换后读它的界面会重组。 */
+    var animationsEnabled by mutableStateOf(true)
+
+    const val BASE = 200
+    const val SLOW = 320
+    const val HERO = 480
+
+    val STANDARD = CubicBezierEasing(.4f, 0f, .2f, 1f)
+
+    val EXIT = CubicBezierEasing(.4f, 0f, 1f, 1f)
+
+    /** 大跨度明暗切换用的更柔缓曲线，避免整屏换色时出现「闪一下」。 */
+    val CALM = CubicBezierEasing(.32f, 0f, .24f, 1f)
+
+    fun dur(ms: Int, enabled: Boolean): Int = if (enabled) ms else 0
+}
