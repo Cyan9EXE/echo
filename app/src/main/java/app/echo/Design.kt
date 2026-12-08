@@ -420,10 +420,10 @@ internal fun ActionChip(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(28.dp)
-            .clip(CircleShape)
-            .border(1.dp, C.Hair, CircleShape)
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, C.Hair, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

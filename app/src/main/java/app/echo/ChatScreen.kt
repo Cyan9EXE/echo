@@ -416,31 +416,46 @@ internal fun ContextBar(state: AppState, accent: Color, onExport: () -> Unit = {
     }
     val mode = if (s?.contextMode == "summary" && !s.summary.isNullOrBlank()) "摘要" else "原文"
     val fraction = (tokens / 1_000_000f).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LinearProgressIndicator(
-                progress = { fraction },
-                modifier = Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp)),
-                color = accent,
-                trackColor = C.Hair,
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val pct = (((fraction * 1000).toInt()) / 10).toString() + "%"
+            val cost = if ((s?.costCny ?: 0.0) > 0.0) " · ≈" + fmtCny(s!!.costCny) else ""
+            Text(
+                "$tokens/1M · $pct · $mode$cost",
+                color = C.Muted.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(10.dp))
-            Text(tokens.toString() + " / 1M · " + (((fraction * 1000).toInt()) / 10).toString() + "% · " + mode, color = C.Muted, fontSize = 10.sp)
-            if ((s?.costCny ?: 0.0) > 0.0) {
-                Spacer(Modifier.width(6.dp))
-                Text("≈" + fmtCny(s!!.costCny), color = C.Muted, fontSize = 9.sp, fontFamily = FontFamily.Monospace)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text("详情", color = C.Muted, fontSize = 10.sp, modifier = Modifier.clickable {
-                state.notice = if (s?.contextMode == "summary" && !s.summary.isNullOrBlank()) {
-                    "摘要模式：更早 " + s.summaryCovered + " 条由本机压成要点，后部原文保留；只统计会进入请求的文本，不额外消耗 token。"
-                } else {
-                    "上下文为本地估算，只统计会进入请求的原文，不额外消耗 token。"
-                }
-            })
-            Spacer(Modifier.width(8.dp))
-            Text("导出", color = C.Muted, fontSize = 10.sp, modifier = Modifier.clickable(onClick = onExport))
+            Text(
+                "详情",
+                color = C.Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.clickable {
+                    state.notice = if (s?.contextMode == "summary" && !s.summary.isNullOrBlank()) {
+                        "摘要模式：更早 " + s.summaryCovered + " 条由本机压成要点，后部原文保留；只统计会进入请求的文本，不额外消耗 token。"
+                    } else {
+                        "上下文为本地估算，只统计会进入请求的原文，不额外消耗 token。"
+                    }
+                }.padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+            Text("·", color = C.Hair, fontSize = 11.sp)
+            Text(
+                "导出",
+                color = C.accentText(accent),
+                fontSize = 11.sp,
+                modifier = Modifier.clickable(onClick = onExport).padding(start = 6.dp, top = 2.dp, bottom = 2.dp),
+            )
         }
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth().height(1.5.dp).clip(RoundedCornerShape(1.dp)),
+            color = accent.copy(alpha = 0.75f),
+            trackColor = C.Hair,
+        )
         Spacer(Modifier.height(6.dp))
     }
 }

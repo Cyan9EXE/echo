@@ -152,8 +152,8 @@ internal fun Composer(state: AppState, accent: Color) {
     ) {
         Surface(
             color = C.Panel,
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, if (focused) accent.copy(alpha = 0.42f) else C.Hair),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, if (focused) accent.copy(alpha = 0.50f) else C.Hair),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {

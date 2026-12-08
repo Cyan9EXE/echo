@@ -278,38 +278,42 @@ internal fun ThinkingBlock(m: Msg, accent: Color, live: Boolean) {
         m.thinkingMs > 0L -> "已思考（用时 " + (((m.thinkingMs + 500) / 1000).coerceAtLeast(1)) + " 秒）"
         else -> "已思考"
     }
-    Surface(
-        color = C.Panel.copy(alpha = 0.48f),
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            // 展开/收起用尺寸动画过渡，不再硬切（P2-6）。
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
             .animateContentSize(animationSpec = tween(Motion.dur(200, Motion.animationsEnabled))),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(width = 2.dp, height = 11.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.72f)),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(title, color = C.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (thinking.isNotBlank()) {
+                Text(
+                    if (open) "收起" else "展开",
+                    color = C.accentText(accent), fontSize = 12.sp,
+                    modifier = Modifier.clickable { open = !open }.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        if (open && thinking.isNotBlank()) {
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 1.dp)) {
                 Box(
                     Modifier
-                        .size(width = 3.dp, height = 12.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.65f)),
+                        .width(1.5.dp)
+                        .heightIn(min = 24.dp)
+                        .background(C.Hair),
                 )
-                Spacer(Modifier.width(8.dp))
-                Text(title, color = C.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                if (thinking.isNotBlank()) {
-                    Text(
-                        if (open) "收起" else "展开",
-                        color = C.accentText(accent), fontSize = 12.sp,
-                        modifier = Modifier.clickable { open = !open }.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            if (open && thinking.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.width(10.dp))
                 val body = if (live) thinking.takeLast(1400) else thinking
                 Text(
                     body,
-                    color = C.Muted.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 21.sp,
-                    modifier = Modifier.fillMaxWidth()
+                    color = C.Muted.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 21.sp,
+                    modifier = Modifier.weight(1f)
                         .heightIn(max = if (live) 180.dp else 260.dp)
                         .verticalScroll(scroll),
                 )
