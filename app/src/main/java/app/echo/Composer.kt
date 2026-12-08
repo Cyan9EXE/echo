@@ -222,7 +222,7 @@ internal fun Composer(state: AppState, accent: Color) {
                                     }
                                 }
                             },
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier.size(38.dp),
                             shape = CircleShape,
                             scale = .92f,
                             description = "发送",
@@ -230,12 +230,14 @@ internal fun Composer(state: AppState, accent: Color) {
                             Box(
                                 Modifier
                                     .fillMaxSize()
-                                    .border(1.dp, if (ignite > .5f) Color.Transparent else C.ControlBorder, CircleShape)
-                                    .background(accent.copy(alpha = ignite), CircleShape),
+                                    .background(
+                                        if (ignite > .5f) accent.copy(alpha = ignite) else C.PanelHigh.copy(alpha = 0.85f),
+                                        CircleShape,
+                                    ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                SendGlyph(Modifier.size(20.dp), C.onAccent(accent).copy(alpha = ignite))
-                                if (ignite < .5f) SendGlyph(Modifier.size(20.dp), C.Muted)
+                                SendGlyph(Modifier.size(18.dp), C.onAccent(accent).copy(alpha = ignite))
+                                if (ignite < .5f) SendGlyph(Modifier.size(18.dp), C.Muted)
                             }
                         }
                     }
@@ -345,7 +347,7 @@ internal fun Composer(state: AppState, accent: Color) {
         Spacer(Modifier.height(6.dp))
         Text(
             "内容由 AI 生成，请仔细甄别 · 数据只保存在本机",
-            color = C.Muted, fontSize = 11.sp,
+            color = C.Muted.copy(alpha = 0.65f), fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
     }

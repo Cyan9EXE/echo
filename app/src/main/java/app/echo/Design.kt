@@ -390,23 +390,25 @@ internal fun Chip(
     onClick: () -> Unit,
 ) {
     val color = if (active) C.accentText(accent) else C.Muted
-    // 比例对齐官方 App：高 24dp、全圆角、字号 12sp，图标 12dp、间距 4dp。
-    // 官方实测（1080x2388 / 474dpi）：chip 高 72px=24.3dp、内文 12sp、左右内距约 10dp。
+    val bg = if (active) accent.copy(alpha = 0.14f) else C.PanelHigh.copy(alpha = 0.45f)
+    val stroke = if (active) accent.copy(alpha = 0.30f) else Color.Transparent
     Pressable(
         onClick = onClick,
         modifier = Modifier
-            .heightIn(min = 24.dp)
-            .border(1.dp, if (active) C.accentText(accent) else C.Hair, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
+            .heightIn(min = 28.dp)
+            .clip(CircleShape)
+            .background(bg, CircleShape)
+            .border(1.dp, stroke, CircleShape),
+        shape = CircleShape,
         scale = .95f,
         description = label,
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) { icon(color) }
-            Spacer(Modifier.width(4.dp))
+        Row(Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(13.dp), contentAlignment = Alignment.Center) { icon(color) }
+            Spacer(Modifier.width(5.dp))
             Text(
-                label, color = color, fontSize = 12.sp,
+                label, color = color, fontSize = 12.sp, fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
             )
         }
@@ -415,20 +417,18 @@ internal fun Chip(
 
 @Composable
 internal fun ActionChip(label: String, onClick: () -> Unit) {
-    // 宽度足够，只收紧高度；文字用固定行高保证视觉垂直居中。
     Box(
         modifier = Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(C.Panel.copy(alpha = 0.65f))
+            .height(28.dp)
+            .clip(CircleShape)
+            .border(1.dp, C.Hair, CircleShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label, color = C.Ivory.copy(alpha = 0.82f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            label, color = C.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier.offset(y = 0.5.dp),
         )
     }
 }

@@ -87,6 +87,7 @@ internal fun Welcome(
                         color = C.Ivory,
                         fontSize = if (compact) 22.sp else 28.sp,
                         fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.5).sp,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -126,8 +127,13 @@ internal fun ResumeCard(state: AppState, accent: Color) {
         scale = .98f,
         description = "继续上次：" + latest.title,
     ) {
-        Surface(color = C.Panel, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            color = C.Panel,
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, C.Hair),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("继续上次", color = C.Muted, fontSize = 12.sp)
                     Text(latest.title, color = C.Ivory, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -145,8 +151,9 @@ internal fun ResumeCard(state: AppState, accent: Color) {
 @Composable
 private fun WelcomePill(label: String, onClick: () -> Unit) {
     Surface(
-        color = C.Panel,
+        color = C.Panel.copy(alpha = 0.72f),
         shape = RoundedCornerShape(999.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, C.Hair),
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
     ) {
         Text(

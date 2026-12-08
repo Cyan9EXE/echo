@@ -413,10 +413,11 @@ internal fun DrawerPanel(
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true,
                 textStyle = TextStyle(color = C.Ivory, fontSize = 14.sp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = C.accentText(accent), unfocusedBorderColor = C.Hair,
+                    focusedBorderColor = accent.copy(alpha = 0.45f), unfocusedBorderColor = Color.Transparent,
                     focusedContainerColor = C.PanelHigh, unfocusedContainerColor = C.PanelHigh,
                 ),
             )

@@ -89,8 +89,8 @@ internal fun CitationsBlock(citations: List<Citation>, accent: Color) {
 @Composable
 internal fun UserBubble(text: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Surface(color = C.PromptBg, shape = RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp)) {
-            Text(text, color = C.Ivory, fontSize = 16.sp, lineHeight = 26.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+        Surface(color = C.PanelHigh, shape = RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)) {
+            Text(text, color = C.Ivory, fontSize = 16.sp, lineHeight = 26.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp))
         }
     }
 }
@@ -279,31 +279,36 @@ internal fun ThinkingBlock(m: Msg, accent: Color, live: Boolean) {
         else -> "已思考"
     }
     Surface(
-        color = C.Panel,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)
+        color = C.Panel.copy(alpha = 0.48f),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             // 展开/收起用尺寸动画过渡，不再硬切（P2-6）。
             .animateContentSize(animationSpec = tween(Motion.dur(200, Motion.animationsEnabled))),
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = C.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(width = 3.dp, height = 12.dp)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.65f)),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(title, color = C.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 if (thinking.isNotBlank()) {
                     Text(
                         if (open) "收起" else "展开",
-                        color = C.accentText(accent), fontSize = 11.sp,
+                        color = C.accentText(accent), fontSize = 12.sp,
                         modifier = Modifier.clickable { open = !open }.padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
             }
             if (open && thinking.isNotBlank()) {
-                Spacer(Modifier.height(5.dp))
-                // A trailing window keeps per-token layout bounded; the max height
-                // stops the list item from resizing on every token.
+                Spacer(Modifier.height(8.dp))
                 val body = if (live) thinking.takeLast(1400) else thinking
                 Text(
                     body,
-                    color = C.Muted, fontSize = 13.sp, lineHeight = 20.sp,
+                    color = C.Muted.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 21.sp,
                     modifier = Modifier.fillMaxWidth()
                         .heightIn(max = if (live) 180.dp else 260.dp)
                         .verticalScroll(scroll),
