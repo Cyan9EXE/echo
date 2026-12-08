@@ -152,11 +152,11 @@ internal fun Composer(state: AppState, accent: Color) {
     ) {
         Surface(
             color = C.Panel,
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.5.dp, if (focused) accent else C.Hair),
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, if (focused) accent.copy(alpha = 0.42f) else C.Hair),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.weight(1f).heightIn(min = 48.dp),

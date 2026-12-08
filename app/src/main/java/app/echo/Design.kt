@@ -203,15 +203,14 @@ internal fun Pressable(
 /** 主题指示块：像冒号那样上下两块 —— 上块是底色提示（白亮/灰暗/护眼色），下块是主题色。四态由 [C.mark] 给出。 */
 @Composable
 internal fun ThemeMarkView(mark: ThemeMark, size: Dp) {
-    val block = size * .42f
-    val radius = RoundedCornerShape(block * .34f)
-    Column(
-        Modifier.size(size),
-        verticalArrangement = Arrangement.spacedBy(size * .16f),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .border(1.5.dp, mark.top.copy(alpha = 0.72f), CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(block).clip(radius).background(mark.top))
-        Box(Modifier.size(block).clip(radius).background(mark.bottom))
+        Box(Modifier.size(size * .44f).clip(CircleShape).background(mark.bottom))
     }
 }
 

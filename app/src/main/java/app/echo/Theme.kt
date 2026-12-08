@@ -25,11 +25,11 @@ object C {
     var themeProgress by mutableFloatStateOf(0f)
 
     val skins = listOf(
-        Skin("沙金", Color(0xFFE2C070), Color(0xFFC9A227), Color(0xFF66520D)),
+        Skin("月灰", Color(0xFFB8C0CC), Color(0xFF8C94A0), Color(0xFF3F4652)),
         Skin("雾蓝", Color(0xFF759ECC), Color(0xFF5E86B8), Color(0xFF375577)),
-        Skin("黛青", Color(0xFF60A6A5), Color(0xFF3F8F8C), Color(0xFF2A5B58)),
-        Skin("陶土", Color(0xFFD1877B), Color(0xFFC58573), Color(0xFF7A4136)),
-        Skin("灰紫", Color(0xFFB38DBE), Color(0xFFA987B8), Color(0xFF62476B)),
+        Skin("苔青", Color(0xFF6BB5A3), Color(0xFF4F9E8B), Color(0xFF235C4E)),
+        Skin("暮珊", Color(0xFFD98A82), Color(0xFFD48078), Color(0xFF7A362F)),
+        Skin("烟紫", Color(0xFFA996D4), Color(0xFF9A86C8), Color(0xFF4F3E82)),
         Skin("靛蓝", Color(0xFFA9B4E8), Color(0xFF6E7BE0), Color(0xFF434B8F)),
     )
 
@@ -531,20 +531,20 @@ private class LookRamp(
 
 /** 夜间强调色（全局共享）。 */
 private val ACCENT_NIGHT = longArrayOf(
-    0xFFE2C070, // 沙金
+    0xFFB8C0CC, // 月灰
     0xFF759ECC, // 雾蓝
-    0xFF60A6A5, // 黛青
-    0xFFD1877B, // 陶土
-    0xFFB38DBE, // 灰紫
+    0xFF6BB5A3, // 苔青
+    0xFFD98A82, // 暮珊
+    0xFFA996D4, // 烟紫
     0xFFA9B4E8, // 靛蓝
 )
 
 /** 日间强调色＝填充色：按外观分四套，行序同 Look。六色已对三种浅底验证，四行同值。 */
 private val ACCENT_DAY = arrayOf(
-    longArrayOf(0xFFC9A227, 0xFF5E86B8, 0xFF3F8F8C, 0xFFC58573, 0xFFA987B8, 0xFF6E7BE0), // PAPER
-    longArrayOf(0xFFC9A227, 0xFF5E86B8, 0xFF3F8F8C, 0xFFC58573, 0xFFA987B8, 0xFF6E7BE0), // INK（只作过渡）
-    longArrayOf(0xFFC9A227, 0xFF5E86B8, 0xFF3F8F8C, 0xFFC58573, 0xFFA987B8, 0xFF6E7BE0), // WARM
-    longArrayOf(0xFFC9A227, 0xFF5E86B8, 0xFF3F8F8C, 0xFFC58573, 0xFFA987B8, 0xFF6E7BE0), // GREEN
+    longArrayOf(0xFF8C94A0, 0xFF5E86B8, 0xFF4F9E8B, 0xFFD48078, 0xFF9A86C8, 0xFF6E7BE0), // PAPER
+    longArrayOf(0xFF8C94A0, 0xFF5E86B8, 0xFF4F9E8B, 0xFFD48078, 0xFF9A86C8, 0xFF6E7BE0), // INK（只作过渡）
+    longArrayOf(0xFF8C94A0, 0xFF5E86B8, 0xFF4F9E8B, 0xFFD48078, 0xFF9A86C8, 0xFF6E7BE0), // WARM
+    longArrayOf(0xFF8C94A0, 0xFF5E86B8, 0xFF4F9E8B, 0xFFD48078, 0xFF9A86C8, 0xFF6E7BE0), // GREEN
 )
 
 private fun accentNight(i: Int): Color = Color(ACCENT_NIGHT[i])
@@ -560,13 +560,13 @@ private fun accentOf(i: Int): Color {
     return mixOklab(accentNight(idx), accentDay(idx), C.themeProgress)
 }
 
-private val voidRamp = LookRamp(Color(0xFF050608), Color(0xFFF4F2ED), Color(0xFFF7F0DF), Color(0xFFEEF3E6))
-private val panelRamp = LookRamp(Color(0xFF14181F), Color(0xFFEDE6DA), Color(0xFFEFE5CE), Color(0xFFE3ECDA))
-private val panelHighRamp = LookRamp(Color(0xFF20252E), Color(0xFFE3DACB), Color(0xFFE5D8BD), Color(0xFFD5E2C8))
-private val hairRamp = LookRamp(Color(0x1FFFFFFF), Color(0x2B201D19), Color(0x2B6B5A2E), Color(0x2B384A2C))
+private val voidRamp = LookRamp(Color(0xFF0D0F12), Color(0xFFF4F2ED), Color(0xFFF7F0DF), Color(0xFFEEF3E6))
+private val panelRamp = LookRamp(Color(0xFF161920), Color(0xFFEDE6DA), Color(0xFFEFE5CE), Color(0xFFE3ECDA))
+private val panelHighRamp = LookRamp(Color(0xFF212630), Color(0xFFE3DACB), Color(0xFFE5D8BD), Color(0xFFD5E2C8))
+private val hairRamp = LookRamp(Color(0x18FFFFFF), Color(0x2B201D19), Color(0x2B6B5A2E), Color(0x2B384A2C))
 private val controlRamp = LookRamp(Color(0xFF7A828E), Color(0xFF847E72), Color(0xFF857C64), Color(0xFF7A8A70))
 
-private val ivoryRamp = LookRamp(Color(0xFFF3EFE7), Color(0xFF1A1713), Color(0xFF2A2115), Color(0xFF1F2A1C))
+private val ivoryRamp = LookRamp(Color(0xFFE8EAEF), Color(0xFF1A1713), Color(0xFF2A2115), Color(0xFF1F2A1C))
 private val mutedRamp = LookRamp(Color(0xFFA8ADB5), Color(0xFF5A544B), Color(0xFF63553F), Color(0xFF4F5F46))
 
 private val blueRamp = LookRamp(Color(0xFF7FA8FF), Color(0xFF2F55B8), Color(0xFF2C4F9E), Color(0xFF2B4C93))

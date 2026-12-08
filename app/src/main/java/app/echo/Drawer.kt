@@ -408,7 +408,7 @@ internal fun DrawerPanel(
                 onValueChange = { query = it },
                 placeholder = {
                     Text(
-                        if (expiredOnly) "搜索 " + shownCount + " 个对话" else "搜索 " + shownCount + " 个会话",
+                        if (expiredOnly) "搜索 " + shownCount + " 个历史会话" else "搜索 " + shownCount + " 个活跃会话",
                         color = C.Muted, fontSize = 13.sp,
                     )
                 },

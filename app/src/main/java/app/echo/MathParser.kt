@@ -101,6 +101,25 @@ internal object MathParser {
         return sb.toString()
     }
 
+    private fun restyle(nodes: List<MathNode>, kind: MathKind): List<MathNode> = nodes.map { node ->
+        when (node) {
+            is MathNode.Run -> if (node.kind == MathKind.Letter || node.kind == MathKind.Normal) node.copy(kind = kind) else node
+            is MathNode.Row -> node.copy(children = restyle(node.children, kind))
+            is MathNode.Frac -> node.copy(num = restyle(node.num, kind), den = restyle(node.den, kind))
+            is MathNode.Sqrt -> node.copy(index = node.index?.let { restyle(it, kind) }, body = restyle(node.body, kind))
+            is MathNode.Script -> node.copy(
+                base = restyle(node.base, kind),
+                sup = node.sup?.let { restyle(it, kind) },
+                sub = node.sub?.let { restyle(it, kind) },
+            )
+            is MathNode.Big -> node.copy(
+                below = node.below?.let { restyle(it, kind) },
+                above = node.above?.let { restyle(it, kind) },
+            )
+            is MathNode.Space -> node
+        }
+    }
+
     private fun renderInline(nodes: List<MathNode>, sb: StringBuilder) {
         nodes.forEach { node ->
             when (node) {
@@ -264,10 +283,25 @@ internal object MathParser {
                 }
                 name == "sqrt" -> MathNode.Sqrt(bracketArgument(), argument())
                 bigs.containsKey(name) -> big(name)
-                name == "text" || name == "mathrm" || name == "mathbf" || name == "mathit" ||
-                    name == "operatorname" || name == "mbox" -> {
+                name == "text" || name == "operatorname" || name == "mbox" -> {
                     val raw = rawArgument()
-                    MathNode.Run(raw, if (name == "mathbf") MathKind.Big else MathKind.Text)
+                    MathNode.Run(raw, MathKind.Text)
+                }
+                name == "mathrm" || name == "mathbf" || name == "mathit" ||
+                    name == "mathsf" || name == "mathtt" || name == "mathbb" || name == "mathcal" -> {
+                    val targetKind = when (name) {
+                        "mathbf" -> MathKind.Big
+                        "mathit" -> MathKind.Letter
+                        else -> MathKind.Text
+                    }
+                    MathNode.Row(restyle(argument(), targetKind))
+                }
+                name == "ce" -> {
+                    val raw = rawArgument()
+                        .replace("<=>", "\\leftrightarrow ")
+                        .replace("->", "\\rightarrow ")
+                        .replace("<-", "\\leftarrow ")
+                    MathNode.Row(restyle(parse(raw), MathKind.Text))
                 }
                 greek.containsKey(name) -> MathNode.Run(greek.getValue(name))
                 operators.containsKey(name) -> MathNode.Run(operators.getValue(name), MathKind.Operator)
