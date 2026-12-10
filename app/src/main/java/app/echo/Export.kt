@@ -138,103 +138,91 @@ internal fun suggestMarkdownFileName(header: ExportHeader, now: Long = System.cu
 internal fun suggestZipFileName(now: Long = System.currentTimeMillis()): String =
     "Echo-export-" + fileStamp(now) + ".zip"
 
-internal fun suggestChatGptZipFileName(now: Long = System.currentTimeMillis()): String =
-    "Echo-chatgpt-" + fileStamp(now) + ".zip"
+internal fun suggestGeminiZipFileName(now: Long = System.currentTimeMillis()): String =
+    "Echo-gemini-" + fileStamp(now) + ".zip"
+
+private val ISO_UTC_MICROS: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.US)
+        .withZone(ZoneId.of("UTC"))
+
+private fun isoUtcMicros(millis: Long, fallback: Long): String {
+    val safe = if (millis > 0L) millis else fallback.coerceAtLeast(1_700_000_000_000L)
+    return ISO_UTC_MICROS.format(Instant.ofEpochMilli(safe))
+}
+
+private fun deterministicUuid(seed: String): String =
+    java.util.UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8)).toString()
 
 /**
- * 将单个 Echo 会话转为标准 ChatGPT 官方导出格式（conversations.json 中的单条对象）。
- * 兼容 Gemini App 等支持 ChatGPT 历史导入的客户端；纯函数便于 JVM 单测。
+ * 将单个 Echo 会话转为标准 Claude 官方导出格式（实测可直接导入 Google Gemini App）。
+ * 纯函数，便于 JVM 单元测试直接校验字段。
  */
-internal fun buildChatGptConversationJson(session: ExportSession): JSONObject {
+internal fun buildClaudeConversationJson(
+    session: ExportSession,
+    accountUuid: String,
+    now: Long = System.currentTimeMillis(),
+): JSONObject {
     val h = session.header
-    val convId = h.id.ifBlank { java.util.UUID.randomUUID().toString() }
-    val rootId = "root-$convId"
-    val mapping = JSONObject()
+    val convSeed = h.id.ifBlank { h.title + ":" + h.updatedAt }
+    val convUuid = runCatching { java.util.UUID.fromString(h.id).toString() }
+        .getOrElse { deterministicUuid("conv:$convSeed") }
+
     val validMsgs = session.messages.filter { it.text.isNotBlank() || it.thinking.isNotBlank() }
+    val firstTime = validMsgs.firstOrNull { it.time > 0L }?.time ?: h.updatedAt
+    val createdIso = isoUtcMicros(firstTime, now)
+    val updatedIso = isoUtcMicros(h.updatedAt.coerceAtLeast(firstTime), now)
 
-    val firstMsgTime = validMsgs.firstOrNull { it.time > 0L }?.time ?: h.updatedAt
-    val createSec = firstMsgTime.coerceAtLeast(0L) / 1000.0
-    val updateSec = h.updatedAt.coerceAtLeast(firstMsgTime).coerceAtLeast(0L) / 1000.0
-
-    val nodeIds = List(validMsgs.size) { idx -> "$convId-m$idx" }
-    mapping.put(
-        rootId,
-        JSONObject().apply {
-            put("id", rootId)
-            put("message", JSONObject.NULL)
-            put("parent", JSONObject.NULL)
-            put("children", JSONArray().apply { if (nodeIds.isNotEmpty()) put(nodeIds.first()) })
-        },
-    )
-
+    val chatMessages = JSONArray()
     validMsgs.forEachIndexed { idx, m ->
-        val nodeId = nodeIds[idx]
-        val parentId = if (idx == 0) rootId else nodeIds[idx - 1]
-        val childArr = JSONArray().apply {
-            if (idx + 1 < nodeIds.size) put(nodeIds[idx + 1])
-        }
-        val msgSec = (if (m.time > 0L) m.time else h.updatedAt).coerceAtLeast(0L) / 1000.0
+        val msgUuid = deterministicUuid("msg:$convUuid:$idx")
+        val msgIso = isoUtcMicros(if (m.time > 0L) m.time else h.updatedAt, now)
         val body = if (m.text.isNotBlank()) m.text else m.thinking
-        val role = if (m.role == "user") "user" else "assistant"
-        val messageObj = JSONObject().apply {
-            put("id", nodeId)
-            put(
-                "author",
-                JSONObject().apply {
-                    put("role", role)
-                    put("name", JSONObject.NULL)
-                    put("metadata", JSONObject())
-                },
-            )
-            put("create_time", msgSec)
-            put("update_time", msgSec)
-            put(
-                "content",
-                JSONObject().apply {
-                    put("content_type", "text")
-                    put("parts", JSONArray().apply { put(body) })
-                },
-            )
-            put("status", "finished_successfully")
-            put("end_turn", true)
-            put("weight", 1.0)
-            put("metadata", JSONObject().apply { if (m.model.isNotBlank()) put("model_slug", m.model) })
-            put("recipient", "all")
+        val sender = if (m.role == "user") "human" else "assistant"
+        val contentBlock = JSONObject().apply {
+            put("start_timestamp", msgIso)
+            put("stop_timestamp", msgIso)
+            put("type", "text")
+            put("text", body)
+            put("citations", JSONArray())
         }
-        mapping.put(
-            nodeId,
+        chatMessages.put(
             JSONObject().apply {
-                put("id", nodeId)
-                put("message", messageObj)
-                put("parent", parentId)
-                put("children", childArr)
+                put("uuid", msgUuid)
+                put("text", body)
+                put("content", JSONArray().apply { put(contentBlock) })
+                put("sender", sender)
+                put("created_at", msgIso)
+                put("updated_at", msgIso)
+                put("attachments", JSONArray())
+                put("files", JSONArray())
             },
         )
     }
 
     return JSONObject().apply {
-        put("id", convId)
-        put("conversation_id", convId)
-        put("title", h.title.ifBlank { "未命名会话" })
-        put("create_time", createSec)
-        put("update_time", updateSec)
-        put("mapping", mapping)
-        put("moderation_results", JSONArray())
-        put("current_node", nodeIds.lastOrNull() ?: rootId)
-        put("is_archived", false)
+        put("uuid", convUuid)
+        put("name", h.title.ifBlank { "未命名会话" })
+        put("summary", h.summary)
+        put("created_at", createdIso)
+        put("updated_at", updatedIso)
+        put("account", JSONObject().apply { put("uuid", accountUuid) })
+        put("chat_messages", chatMessages)
     }
 }
 
 /**
- * 流式写入 ChatGPT 兼容 ZIP（仅含标准 conversations.json），峰值内存仅为单个会话。
+ * 流式写入 Gemini 可导入的 Claude 标准格式 ZIP（conversations.json + users.json + projects.json + memories.json）。
+ * 峰值内存仅为单个会话，几千条历史记录也能安全导出。
  */
-internal fun writeChatGptZipStream(
+internal fun writeGeminiZipStream(
     out: OutputStream,
     headers: List<ExportHeader>,
     live: Map<String, ExportSession> = emptyMap(),
     load: (String) -> ExportSession? = { null },
+    now: Long = System.currentTimeMillis(),
 ): ExportResult {
     val counted = CountingOutputStream(out)
+    val accountUuid = deterministicUuid("echo-local-account")
     var written = 0
     ZipOutputStream(BufferedOutputStream(counted)).use { zos ->
         zos.putNextEntry(ZipEntry("conversations.json"))
@@ -245,31 +233,53 @@ internal fun writeChatGptZipStream(
             val session = live[h.id] ?: load(h.id)
             if (session == null || session.messages.isEmpty()) continue
             if (!first) writer.write(",")
-            writer.write(buildChatGptConversationJson(session).toString())
+            writer.write(buildClaudeConversationJson(session, accountUuid, now).toString())
             first = false
             written++
         }
         writer.write("]")
         writer.flush()
         zos.closeEntry()
+
+        val usersJson = JSONArray().apply {
+            put(
+                JSONObject().apply {
+                    put("uuid", accountUuid)
+                    put("full_name", "Echo User")
+                    put("email_address", "user@example.com")
+                    put("verified_phone_number", JSONObject.NULL)
+                },
+            )
+        }.toString()
+
+        fun writeEntry(name: String, content: String) {
+            zos.putNextEntry(ZipEntry(name))
+            zos.write(content.toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+        }
+        writeEntry("users.json", usersJson)
+        writeEntry("projects.json", "[]")
+        writeEntry("memories.json", "[]")
     }
     return ExportResult(entries = written, bytes = counted.count)
 }
 
-internal fun exportChatGptZipToUri(
+internal fun exportGeminiZipToUri(
     context: Context,
     uri: Uri,
     headers: List<ExportHeader>,
     live: Map<String, ExportSession> = emptyMap(),
+    now: Long = System.currentTimeMillis(),
 ): ExportResult {
     val headerById = headers.associateBy { it.id }
     val raw = context.contentResolver.openOutputStream(uri) ?: throw IOException("无法写入所选位置")
     try {
-        return writeChatGptZipStream(
+        return writeGeminiZipStream(
             out = raw,
             headers = headers,
             live = live,
             load = { id -> headerById[id]?.let { h -> readStoredSession(context, h) } },
+            now = now,
         )
     } finally {
         runCatching { raw.close() }
@@ -641,7 +651,7 @@ internal fun ExportSheet(
     sessionCount: Int,
     onExportSession: () -> Unit,
     onExportAll: () -> Unit,
-    onExportChatGpt: () -> Unit = {},
+    onExportGemini: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     // Popup 是独立窗口，拿不到系统栏 inset，需在主窗口先算好底部导航栏高度。
@@ -692,10 +702,10 @@ internal fun ExportSheet(
                     )
                     Spacer(Modifier.height(4.dp))
                     ExportSheetRow(
-                        title = "导出 ChatGPT 兼容 ZIP",
-                        desc = sessionCount.toString() + " 个会话 · 标准 conversations.json · 可直接导入 Gemini",
+                        title = "导出 Gemini 可导入 ZIP",
+                        desc = sessionCount.toString() + " 个会话 · Claude 标准导出格式 · 纯本机离线转换",
                         accent = accent,
-                        onClick = onExportChatGpt,
+                        onClick = onExportGemini,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(

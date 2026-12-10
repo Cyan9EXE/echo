@@ -280,7 +280,7 @@ class ExportTest {
     }
 
     @Test
-    fun chatGptZipExportProducesValidConversationsJson() {
+    fun geminiZipExportProducesValidClaudeArchive() {
         val h = header("conv-42", "氯化铵与硝酸钡")
         val s = ExportSession(
             h,
@@ -290,32 +290,40 @@ class ExportTest {
             ),
         )
         val buf = java.io.ByteArrayOutputStream()
-        val res = writeChatGptZipStream(buf, listOf(h), live = mapOf(h.id to s))
+        val res = writeGeminiZipStream(buf, listOf(h), live = mapOf(h.id to s), now = now)
         assertEquals(1, res.entries)
         assertTrue(res.bytes > 0L)
 
-        var jsonText: String? = null
+        val files = linkedMapOf<String, String>()
         java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(buf.toByteArray())).use { zis ->
-            val entry = zis.nextEntry
-            assertNotNull(entry)
-            assertEquals("conversations.json", entry!!.name)
-            jsonText = zis.readBytes().toString(Charsets.UTF_8)
+            while (true) {
+                val entry = zis.nextEntry ?: break
+                files[entry.name] = zis.readBytes().toString(Charsets.UTF_8)
+            }
         }
-        assertNotNull(jsonText)
-        val arr = org.json.JSONArray(jsonText!!)
+        assertEquals(setOf("conversations.json", "users.json", "projects.json", "memories.json"), files.keys)
+
+        val users = org.json.JSONArray(files.getValue("users.json"))
+        assertEquals(1, users.length())
+        val userUuid = users.getJSONObject(0).getString("uuid")
+        assertNotNull(java.util.UUID.fromString(userUuid))
+
+        val arr = org.json.JSONArray(files.getValue("conversations.json"))
         assertEquals(1, arr.length())
         val conv = arr.getJSONObject(0)
-        assertEquals("conv-42", conv.getString("id"))
-        assertEquals("氯化铵与硝酸钡", conv.getString("title"))
-        assertEquals("conv-42-m1", conv.getString("current_node"))
-        val mapping = conv.getJSONObject("mapping")
-        val root = mapping.getJSONObject("root-conv-42")
-        assertEquals("conv-42-m0", root.getJSONArray("children").getString(0))
-        val m0 = mapping.getJSONObject("conv-42-m0").getJSONObject("message")
-        assertEquals("user", m0.getJSONObject("author").getString("role"))
-        assertEquals("为什么变冷？", m0.getJSONObject("content").getJSONArray("parts").getString(0))
-        val m1 = mapping.getJSONObject("conv-42-m1").getJSONObject("message")
-        assertEquals("assistant", m1.getJSONObject("author").getString("role"))
-        assertEquals("主要是溶解-水合吸热。", m1.getJSONObject("content").getJSONArray("parts").getString(0))
+        assertNotNull(java.util.UUID.fromString(conv.getString("uuid")))
+        assertEquals("氯化铵与硝酸钡", conv.getString("name"))
+        assertEquals(userUuid, conv.getJSONObject("account").getString("uuid"))
+        assertTrue(conv.getString("created_at").endsWith("Z"))
+
+        val msgs = conv.getJSONArray("chat_messages")
+        assertEquals(2, msgs.length())
+        val m0 = msgs.getJSONObject(0)
+        assertEquals("human", m0.getString("sender"))
+        assertEquals("为什么变冷？", m0.getString("text"))
+        assertEquals("为什么变冷？", m0.getJSONArray("content").getJSONObject(0).getString("text"))
+        val m1 = msgs.getJSONObject(1)
+        assertEquals("assistant", m1.getString("sender"))
+        assertEquals("主要是溶解-水合吸热。", m1.getString("text"))
     }
 }

@@ -103,7 +103,7 @@ internal fun ChatScreen(state: AppState, accent: Color) {
             exporting = false
         }
     }
-    val chatGptZipLauncher = rememberLauncherForActivityResult(
+    val geminiZipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         val headers = pendingZipHeaders
@@ -114,10 +114,10 @@ internal fun ChatScreen(state: AppState, accent: Color) {
         scope.launch {
             if (exporting) return@launch
             exporting = true
-            state.notice = "正在转换 " + headers.size + " 个会话为 ChatGPT 格式…"
-            state.notice = runCatching { withContext(Dispatchers.IO) { exportChatGptZipToUri(context, uri, headers, live) } }
+            state.notice = "正在转换 " + headers.size + " 个会话为 Gemini 可导入格式…"
+            state.notice = runCatching { withContext(Dispatchers.IO) { exportGeminiZipToUri(context, uri, headers, live) } }
                 .fold(
-                    onSuccess = { "已导出 " + it.entries + " 个会话的 ChatGPT 兼容 ZIP" },
+                    onSuccess = { "已导出 " + it.entries + " 个会话的 Gemini 可导入 ZIP" },
                     onFailure = { "导出失败：" + (it.message ?: "无法写入所选位置") },
                 )
             exporting = false
@@ -255,14 +255,14 @@ internal fun ChatScreen(state: AppState, accent: Color) {
                     zipLauncher.launch(suggestZipFileName())
                 }
             },
-            onExportChatGpt = {
+            onExportGemini = {
                 exportMenu = false
                 pendingZipHeaders = state.sessions.map { headerOf(it) }
                 pendingZipLive = snapshotSession(s)?.let { mapOf(it.header.id to it) } ?: emptyMap()
                 if (pendingZipHeaders.isEmpty()) {
                     state.notice = "本机还没有可导出的会话"
                 } else {
-                    chatGptZipLauncher.launch(suggestChatGptZipFileName())
+                    geminiZipLauncher.launch(suggestGeminiZipFileName())
                 }
             },
             onClose = { exportMenu = false },
