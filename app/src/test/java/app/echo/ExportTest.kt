@@ -278,4 +278,44 @@ class ExportTest {
         assertEquals(0, t.cacheCreate)
         assertEquals(0.0123, t.cost, 1e-9)
     }
+
+    @Test
+    fun chatGptZipExportProducesValidConversationsJson() {
+        val h = header("conv-42", "氯化铵与硝酸钡")
+        val s = ExportSession(
+            h,
+            listOf(
+                userMsg("为什么变冷？"),
+                assistantMsg("主要是溶解-水合吸热。", model = "deepseek-flash"),
+            ),
+        )
+        val buf = java.io.ByteArrayOutputStream()
+        val res = writeChatGptZipStream(buf, listOf(h), live = mapOf(h.id to s))
+        assertEquals(1, res.entries)
+        assertTrue(res.bytes > 0L)
+
+        var jsonText: String? = null
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(buf.toByteArray())).use { zis ->
+            val entry = zis.nextEntry
+            assertNotNull(entry)
+            assertEquals("conversations.json", entry!!.name)
+            jsonText = zis.readBytes().toString(Charsets.UTF_8)
+        }
+        assertNotNull(jsonText)
+        val arr = org.json.JSONArray(jsonText!!)
+        assertEquals(1, arr.length())
+        val conv = arr.getJSONObject(0)
+        assertEquals("conv-42", conv.getString("id"))
+        assertEquals("氯化铵与硝酸钡", conv.getString("title"))
+        assertEquals("conv-42-m1", conv.getString("current_node"))
+        val mapping = conv.getJSONObject("mapping")
+        val root = mapping.getJSONObject("root-conv-42")
+        assertEquals("conv-42-m0", root.getJSONArray("children").getString(0))
+        val m0 = mapping.getJSONObject("conv-42-m0").getJSONObject("message")
+        assertEquals("user", m0.getJSONObject("author").getString("role"))
+        assertEquals("为什么变冷？", m0.getJSONObject("content").getJSONArray("parts").getString(0))
+        val m1 = mapping.getJSONObject("conv-42-m1").getJSONObject("message")
+        assertEquals("assistant", m1.getJSONObject("author").getString("role"))
+        assertEquals("主要是溶解-水合吸热。", m1.getJSONObject("content").getJSONArray("parts").getString(0))
+    }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedOutputStream
 import java.io.BufferedWriter
@@ -136,6 +137,144 @@ internal fun suggestMarkdownFileName(header: ExportHeader, now: Long = System.cu
 
 internal fun suggestZipFileName(now: Long = System.currentTimeMillis()): String =
     "Echo-export-" + fileStamp(now) + ".zip"
+
+internal fun suggestChatGptZipFileName(now: Long = System.currentTimeMillis()): String =
+    "Echo-chatgpt-" + fileStamp(now) + ".zip"
+
+/**
+ * 将单个 Echo 会话转为标准 ChatGPT 官方导出格式（conversations.json 中的单条对象）。
+ * 兼容 Gemini App 等支持 ChatGPT 历史导入的客户端；纯函数便于 JVM 单测。
+ */
+internal fun buildChatGptConversationJson(session: ExportSession): JSONObject {
+    val h = session.header
+    val convId = h.id.ifBlank { java.util.UUID.randomUUID().toString() }
+    val rootId = "root-$convId"
+    val mapping = JSONObject()
+    val validMsgs = session.messages.filter { it.text.isNotBlank() || it.thinking.isNotBlank() }
+
+    val firstMsgTime = validMsgs.firstOrNull { it.time > 0L }?.time ?: h.updatedAt
+    val createSec = firstMsgTime.coerceAtLeast(0L) / 1000.0
+    val updateSec = h.updatedAt.coerceAtLeast(firstMsgTime).coerceAtLeast(0L) / 1000.0
+
+    val nodeIds = List(validMsgs.size) { idx -> "$convId-m$idx" }
+    mapping.put(
+        rootId,
+        JSONObject().apply {
+            put("id", rootId)
+            put("message", JSONObject.NULL)
+            put("parent", JSONObject.NULL)
+            put("children", JSONArray().apply { if (nodeIds.isNotEmpty()) put(nodeIds.first()) })
+        },
+    )
+
+    validMsgs.forEachIndexed { idx, m ->
+        val nodeId = nodeIds[idx]
+        val parentId = if (idx == 0) rootId else nodeIds[idx - 1]
+        val childArr = JSONArray().apply {
+            if (idx + 1 < nodeIds.size) put(nodeIds[idx + 1])
+        }
+        val msgSec = (if (m.time > 0L) m.time else h.updatedAt).coerceAtLeast(0L) / 1000.0
+        val body = if (m.text.isNotBlank()) m.text else m.thinking
+        val role = if (m.role == "user") "user" else "assistant"
+        val messageObj = JSONObject().apply {
+            put("id", nodeId)
+            put(
+                "author",
+                JSONObject().apply {
+                    put("role", role)
+                    put("name", JSONObject.NULL)
+                    put("metadata", JSONObject())
+                },
+            )
+            put("create_time", msgSec)
+            put("update_time", msgSec)
+            put(
+                "content",
+                JSONObject().apply {
+                    put("content_type", "text")
+                    put("parts", JSONArray().apply { put(body) })
+                },
+            )
+            put("status", "finished_successfully")
+            put("end_turn", true)
+            put("weight", 1.0)
+            put("metadata", JSONObject().apply { if (m.model.isNotBlank()) put("model_slug", m.model) })
+            put("recipient", "all")
+        }
+        mapping.put(
+            nodeId,
+            JSONObject().apply {
+                put("id", nodeId)
+                put("message", messageObj)
+                put("parent", parentId)
+                put("children", childArr)
+            },
+        )
+    }
+
+    return JSONObject().apply {
+        put("id", convId)
+        put("conversation_id", convId)
+        put("title", h.title.ifBlank { "未命名会话" })
+        put("create_time", createSec)
+        put("update_time", updateSec)
+        put("mapping", mapping)
+        put("moderation_results", JSONArray())
+        put("current_node", nodeIds.lastOrNull() ?: rootId)
+        put("is_archived", false)
+    }
+}
+
+/**
+ * 流式写入 ChatGPT 兼容 ZIP（仅含标准 conversations.json），峰值内存仅为单个会话。
+ */
+internal fun writeChatGptZipStream(
+    out: OutputStream,
+    headers: List<ExportHeader>,
+    live: Map<String, ExportSession> = emptyMap(),
+    load: (String) -> ExportSession? = { null },
+): ExportResult {
+    val counted = CountingOutputStream(out)
+    var written = 0
+    ZipOutputStream(BufferedOutputStream(counted)).use { zos ->
+        zos.putNextEntry(ZipEntry("conversations.json"))
+        val writer = BufferedWriter(OutputStreamWriter(zos, Charsets.UTF_8))
+        writer.write("[")
+        var first = true
+        for (h in headers) {
+            val session = live[h.id] ?: load(h.id)
+            if (session == null || session.messages.isEmpty()) continue
+            if (!first) writer.write(",")
+            writer.write(buildChatGptConversationJson(session).toString())
+            first = false
+            written++
+        }
+        writer.write("]")
+        writer.flush()
+        zos.closeEntry()
+    }
+    return ExportResult(entries = written, bytes = counted.count)
+}
+
+internal fun exportChatGptZipToUri(
+    context: Context,
+    uri: Uri,
+    headers: List<ExportHeader>,
+    live: Map<String, ExportSession> = emptyMap(),
+): ExportResult {
+    val headerById = headers.associateBy { it.id }
+    val raw = context.contentResolver.openOutputStream(uri) ?: throw IOException("无法写入所选位置")
+    try {
+        return writeChatGptZipStream(
+            out = raw,
+            headers = headers,
+            live = live,
+            load = { id -> headerById[id]?.let { h -> readStoredSession(context, h) } },
+        )
+    } finally {
+        runCatching { raw.close() }
+    }
+}
 
 // ---------- 数字格式 ----------
 
@@ -502,6 +641,7 @@ internal fun ExportSheet(
     sessionCount: Int,
     onExportSession: () -> Unit,
     onExportAll: () -> Unit,
+    onExportChatGpt: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     // Popup 是独立窗口，拿不到系统栏 inset，需在主窗口先算好底部导航栏高度。
@@ -549,6 +689,13 @@ internal fun ExportSheet(
                         desc = sessionCount.toString() + " 个会话 · index.md + 每会话一个 .md · 解压即用",
                         accent = accent,
                         onClick = onExportAll,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    ExportSheetRow(
+                        title = "导出 ChatGPT 兼容 ZIP",
+                        desc = sessionCount.toString() + " 个会话 · 标准 conversations.json · 可直接导入 Gemini",
+                        accent = accent,
+                        onClick = onExportChatGpt,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(

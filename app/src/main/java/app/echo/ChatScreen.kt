@@ -103,6 +103,26 @@ internal fun ChatScreen(state: AppState, accent: Color) {
             exporting = false
         }
     }
+    val chatGptZipLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val headers = pendingZipHeaders
+        val live = pendingZipLive
+        pendingZipHeaders = emptyList()
+        pendingZipLive = emptyMap()
+        if (uri == null || headers.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            if (exporting) return@launch
+            exporting = true
+            state.notice = "正在转换 " + headers.size + " 个会话为 ChatGPT 格式…"
+            state.notice = runCatching { withContext(Dispatchers.IO) { exportChatGptZipToUri(context, uri, headers, live) } }
+                .fold(
+                    onSuccess = { "已导出 " + it.entries + " 个会话的 ChatGPT 兼容 ZIP" },
+                    onFailure = { "导出失败：" + (it.message ?: "无法写入所选位置") },
+                )
+            exporting = false
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar(state, accent, s.title, onBack = state::backHome)
         ContextBar(state, accent, onExport = { exportMenu = true })
@@ -233,6 +253,16 @@ internal fun ChatScreen(state: AppState, accent: Color) {
                     state.notice = "本机还没有可导出的会话"
                 } else {
                     zipLauncher.launch(suggestZipFileName())
+                }
+            },
+            onExportChatGpt = {
+                exportMenu = false
+                pendingZipHeaders = state.sessions.map { headerOf(it) }
+                pendingZipLive = snapshotSession(s)?.let { mapOf(it.header.id to it) } ?: emptyMap()
+                if (pendingZipHeaders.isEmpty()) {
+                    state.notice = "本机还没有可导出的会话"
+                } else {
+                    chatGptZipLauncher.launch(suggestChatGptZipFileName())
                 }
             },
             onClose = { exportMenu = false },
