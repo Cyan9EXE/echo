@@ -497,12 +497,7 @@ internal fun DrawerPanel(
                         if (index % 24 == 0) delay(1)
                         val total = session.messages.size
                         if (total <= 0) return@forEachIndexed
-                        val texts = state.messageTextsForSearch(session)
-                        if (texts.isEmpty()) return@forEachIndexed
-                        var matched = 0
-                        for (text in texts) {
-                            if (terms.any { text.contains(it, ignoreCase = true) }) matched++
-                        }
+                        val matched = state.countSearchMatches(session, terms)
                         if (matched > 0) out[session.id] = ContentHit(matched, total)
                     }
                     out

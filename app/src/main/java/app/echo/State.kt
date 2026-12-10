@@ -72,7 +72,6 @@ class AppState(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val saveRunnable = Runnable { save() }
     private val dirtyIds = LinkedHashSet<String>()
-    private var lastRevisionAt = 0L
     var contextTokens by mutableStateOf(0)
         private set
     // 流式回复期间缓存「历史字符数」，让 500ms 上下文轮询走 O(1) 增量而不是整段求和。
@@ -936,7 +935,7 @@ class AppState(private val context: Context) {
             systemPrompt = sysPrompt,
             messages = history,
             maxTokens = maxTokens,
-            flushMs = if (performanceMode) 33 else 16,
+            flushMs = if (performanceMode) 7 else 16,
             onText = { chunk ->
                 if (mySeq == streamSeq) {
                     textBuf.append(chunk)
@@ -945,7 +944,6 @@ class AppState(private val context: Context) {
                     }
                     session.updatedAt = System.currentTimeMillis()
                     schedulePublish()
-                    bumpRevisionThrottled()
 
                     // Flush streaming text to disk every ~2s so a kill loses at most 2s (P2-3).
                     val nowUptime = android.os.SystemClock.uptimeMillis()
@@ -960,7 +958,6 @@ class AppState(private val context: Context) {
                 if (mySeq == streamSeq) {
                     thinkingBuf.append(chunk)
                     schedulePublish()
-                    bumpRevisionThrottled()
                     // 思考内容以前从不落盘，思考中杀进程会整段丢失（P2-4）。
                     val nowUptime = android.os.SystemClock.uptimeMillis()
                     if (nowUptime - lastStreamSaveAt >= 2_000L) {
@@ -2247,6 +2244,44 @@ class AppState(private val context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * 高性能全文搜索计数：未载入的磁盘文件先做零 JSON 解析的 UTF-8 原文粗筛，
+     * 仅对命中的极少数文件解析 JSON 精确计数，避免遍历 3,800+ 会话时产生海量对象与 GC 抖动。
+     */
+    fun countSearchMatches(s: Session, terms: List<String>): Int {
+        if (terms.isEmpty()) return 0
+        if (s.messages.ready) {
+            var matched = 0
+            for (m in s.messages) {
+                if (terms.any { m.text.contains(it, ignoreCase = true) || m.thinking.contains(it, ignoreCase = true) }) {
+                    matched++
+                }
+            }
+            return matched
+        }
+        val f = msgFile(s.id)
+        if (!f.exists()) return 0
+        return runCatching {
+            val raw = f.readText()
+            // 仅当所有关键词均不含 JSON 转义敏感字符时启用零解析快速跳过，保证 0 漏检。
+            val canPrefilter = terms.all { t ->
+                t.none { ch -> ch == '"' || ch == '\\' || ch == '/' || ch.code < 0x20 }
+            }
+            if (canPrefilter && terms.none { raw.contains(it, ignoreCase = true) }) return@runCatching 0
+            val arr = JSONObject(raw).optJSONArray("messages") ?: return@runCatching 0
+            var matched = 0
+            for (i in 0 until arr.length()) {
+                val m = arr.optJSONObject(i) ?: continue
+                val text = m.optString("text")
+                val thinking = m.optString("thinking")
+                if (terms.any { text.contains(it, ignoreCase = true) || thinking.contains(it, ignoreCase = true) }) {
+                    matched++
+                }
+            }
+            matched
+        }.getOrDefault(0)
+    }
+
     /** 索引缺失时也必须扫消息文件，否则会话全部不可见（R9-P1-2）；重建结果同样过墓碑（R10-P2-1）。 */
     private fun rebuildAllAsync() {
         indexLoading = true
@@ -2538,13 +2573,6 @@ class AppState(private val context: Context) {
         } ?: 0L
     }.getOrDefault(0L)
 
-    private fun bumpRevisionThrottled() {
-        val now = SystemClock.uptimeMillis()
-        if (now - lastRevisionAt >= 80L) {
-            lastRevisionAt = now
-            revision++
-        }
-    }
 
 }
 

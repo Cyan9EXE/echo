@@ -137,14 +137,21 @@ internal class StreamSplit {
     private var fenceMark: String? = null
     private var mathOpen = false
     private var committed = 0
-    private var stableLen = -1
+    private var stableLen = 0
     private var stable: List<MdSegment> = emptyList()
 
     fun frame(text: String): Frame {
         if (text.length < scanPos || text.length < committed) reset()
         extend(text)
-        if (committed > 0 && committed != stableLen) {
-            stable = MdParser.splitSegments(text.substring(0, committed))
+        if (committed > stableLen) {
+            val delta = MdParser.splitSegments(text.substring(stableLen, committed))
+            if (delta.isNotEmpty()) {
+                val offset = stableLen
+                val merged = ArrayList<MdSegment>(stable.size + delta.size)
+                merged.addAll(stable)
+                for (seg in delta) merged.add(seg.copy(start = seg.start + offset))
+                stable = merged
+            }
             stableLen = committed
         }
         return Frame(stable, text.substring(committed))
@@ -156,7 +163,7 @@ internal class StreamSplit {
         fenceMark = null
         mathOpen = false
         committed = 0
-        stableLen = -1
+        stableLen = 0
         stable = emptyList()
     }
 
