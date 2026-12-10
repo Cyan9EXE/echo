@@ -62,33 +62,6 @@ private data class DrawerView(
     val contentRows: List<Pair<Session, ContentHit>>,
 )
 
-internal val searchAliases: Map<String, List<String>> = mapOf(
-    "复活" to listOf("恢复", "续上"),
-    "恢复" to listOf("复活", "续上"),
-    "出行" to listOf("旅行", "行程", "周末"),
-    "行程" to listOf("周末", "安排", "规划", "旅行"),
-    "周末" to listOf("行程", "安排", "规划", "休息"),
-    "公式" to listOf("数学", "方程"),
-    "内存" to listOf("ram", "运存"),
-    "性能" to listOf("优化", "卡顿", "帧率"),
-    "数学" to listOf("矩阵", "向量", "方程", "公式", "平方", "反比", "证明", "几何", "概率"),
-    "物理" to listOf("力学", "磁场", "共振", "平衡点", "速度", "能量"),
-    "历史" to listOf("历史", "朝代", "战争", "地缘", "政治"),
-    "地理" to listOf("地缘", "地图", "国家", "边界", "世界"),
-    "购物" to listOf("推荐", "价格", "品牌", "tf卡", "内存卡", "性价比"),
-    "电脑" to listOf("配置", "硬件", "装系统", "python", "环境", "显卡"),
-    "情感" to listOf("心理", "焦虑", "难过", "关系", "情绪", "自我"),
-    "写作" to listOf("文章", "文案", "表达", "句子", "故事"),
-    "工作" to listOf("职场", "求职", "面试", "简历", "同事"),
-    "游戏" to listOf("minecraft", "我的世界", "mc", "游戏", "地图"),
-    "音乐" to listOf("和弦", "钢琴", "吉他", "乐理", "旋律"),
-    "旅行" to listOf("周末", "行程", "出行", "旅游", "城市"),
-    "学习" to listOf("考试", "复习", "课程", "讲解", "公式"),
-    "代码" to listOf("编程", "python", "kotlin", "agent", "脚本", "函数"),
-    "编程" to listOf("代码", "python", "kotlin", "agent", "函数"),
-    "健康" to listOf("睡眠", "焦虑", "身体", "医生", "药"),
-)
-
 internal fun fuzzyTitleScore(title: String, term: String): Int {
     if (term.isBlank()) return 0
     val lower = title.lowercase()
@@ -111,7 +84,7 @@ internal fun fuzzyTitleScore(title: String, term: String): Int {
 internal fun searchTerms(query: String, associative: Boolean): List<String> {
     val terms = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     if (terms.isEmpty() || !associative) return terms
-    return terms.flatMap { t -> listOf(t) + (searchAliases[t] ?: emptyList()) }.distinct()
+    return terms.flatMap { t -> SearchLexicon.expand(t) }.distinct()
 }
 
 internal fun searchSessions(pool: List<Session>, query: String, associative: Boolean): List<Session> {
